@@ -1,0 +1,34 @@
+{
+  "name": "contractor-grievance-redressal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Contractor Grievance Redressal with SLA & Escalation — production-ready reference implementation",
+  "workspaces": [
+    "packages/api",
+    "packages/web"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm run build -w @rodic/api && npm run build -w @rodic/web",
+    "dev:api": "npm run dev -w @rodic/api",
+    "dev:web": "npm run dev -w @rodic/web",
+    "dev": "npm-run-all --parallel dev:api dev:web",
+    "migrate": "npm run migrate -w @rodic/api",
+    "seed": "npm run seed -w @rodic/api",
+    "worker": "npm run worker -w @rodic/api",
+    "start": "npm run start -w @rodic/api",
+    "test": "npm run test -w @rodic/api",
+    "test:unit": "npm run test:unit -w @rodic/api",
+    "test:integration": "npm run test:integration -w @rodic/api",
+    "test:e2e": "npm run test:e2e -w @rodic/api",
+    "lint": "npm run lint -w @rodic/api"
+  },
+  "devDependencies": {
+    "npm-run-all": "^4.1.5"
+  },
+  "dependencies": {
+    "multer": "^2.5.0"
+  }
+}

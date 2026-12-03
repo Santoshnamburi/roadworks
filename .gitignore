@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.local
+.env.*.local
+data/
+storage/
+*.sqlite
+.DS_Store
+.env
