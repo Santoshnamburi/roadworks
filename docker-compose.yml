@@ -1,0 +1,111 @@
+# Local development / single-host production stack.
+#   docker compose up --build
+# Brings up: PostgreSQL, Redis, API, background worker, and the React UI.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-grievance}
+      POSTGRES_USER: ${DB_USER:-grievance}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-grievance}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-grievance}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # One-shot: apply migrations + load sample data, then exit.
+  seed:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      DB_CLIENT: pg
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-grievance}
+      DB_USER: ${DB_USER:-grievance}
+      DB_PASSWORD: ${DB_PASSWORD:-grievance}
+      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ['node', 'packages/api/dist/db/seed.js']
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 4000
+      DB_CLIENT: pg
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-grievance}
+      DB_USER: ${DB_USER:-grievance}
+      DB_PASSWORD: ${DB_PASSWORD:-grievance}
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-me}
+      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-true}
+      ESCALATION_WORKER_ENABLED: ${ESCALATION_WORKER_ENABLED:-true}
+      STORAGE_DIR: /app/storage
+    ports:
+      - '4000:4000'
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+
+  # Background worker runs in its own process; safe to scale to N replicas —
+  # the idempotency keys make concurrent escalation sweeps deterministic.
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      DB_CLIENT: pg
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-grievance}
+      DB_USER: ${DB_USER:-grievance}
+      DB_PASSWORD: ${DB_PASSWORD:-grievance}
+      REDIS_URL: redis://redis:6379
+      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-true}
+      ESCALATION_WORKER_ENABLED: 'true'
+      STORAGE_DIR: /app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    command: ['node', 'packages/api/dist/worker/run.js']
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    ports:
+      - '8080:80'
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
