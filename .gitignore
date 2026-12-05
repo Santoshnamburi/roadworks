@@ -8,5 +8,6 @@ coverage/
 data/
 storage/
 *.sqlite
+*.tsbuildinfo
 .DS_Store
 .env

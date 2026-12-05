@@ -1,5 +1,9 @@
+import path from 'path';
+import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+
 dotenv.config();
+dotenv.config({ path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../.env') });
 
 function env(key: string, fallback = ''): string {
   const v = process.env[key];
@@ -47,7 +51,7 @@ export const config = {
   storageDir: env('STORAGE_DIR', './storage'),
   maxUploadMb: envInt('MAX_UPLOAD_MB', 10),
 
-  testClockEnabled: envBool('TEST_CLOCK_ENABLED', true),
+  testClockEnabled: envBool('TEST_CLOCK_ENABLED', env('NODE_ENV', 'development') !== 'production'),
 
   worker: {
     escalationEnabled: envBool('ESCALATION_WORKER_ENABLED', true),

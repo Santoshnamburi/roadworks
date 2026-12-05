@@ -15,7 +15,9 @@ export default function NewGrievance() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<{ packages: Pkg[] }>('/api/packages').then((r) => setPackages(r.packages));
+    api<{ packages: Pkg[] }>('/api/grievances/packages')
+      .then((r) => setPackages(r.packages))
+      .catch((e) => setErr(e instanceof Error ? e.message : 'Could not load packages'));
   }, []);
 
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -67,7 +69,7 @@ export default function NewGrievance() {
         {err && <div className="msg err">{err}</div>}
         <form onSubmit={submit}>
           <label>Package</label>
-          <select value={form.packageId} onChange={(e) => set('packageId', e.target.value)}>
+          <select value={form.packageId} onChange={(e) => set('packageId', e.target.value)} required>
             <option value="">Select…</option>
             {packages.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
           </select>

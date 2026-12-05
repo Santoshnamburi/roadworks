@@ -43,10 +43,12 @@ async function refreshAccess(): Promise<string | null> {
 }
 
 export async function api<T = unknown>(path: string, opts: RequestInit = {}): Promise<T> {
+  const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
     ...(opts.headers as Record<string, string>),
   };
+  // Let the browser supply the multipart boundary for file uploads.
+  if (!isFormData && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   const token = getAccessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 

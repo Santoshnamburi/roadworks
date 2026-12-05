@@ -24,8 +24,8 @@ export default function Login() {
     setBusy(true);
     setErr('');
     try {
-      await login(username, password);
-      nav('/');
+      const me = await login(username, password);
+      nav(me.role === 'contractor' ? '/grievances' : me.role === 'admin' ? '/dashboard' : '/queue');
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : 'Login failed');
     } finally {

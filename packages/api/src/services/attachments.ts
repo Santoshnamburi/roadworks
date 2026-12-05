@@ -5,6 +5,7 @@ import type { Knex } from 'knex';
 import { config } from '../config.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import type { CurrentUser } from './grievances.js';
+import { insertReturningId } from '../db/helpers.js';
 
 /**
  * File uploads: validated by type/size/extension with a magic-byte sniff,
@@ -92,7 +93,7 @@ export async function saveAttachment(
   const storedPath = path.resolve(uploadsDir, storedName);
   fs.writeFileSync(storedPath, buffer);
 
-  const [id] = await db('attachments').insert({
+  const id = await insertReturningId(db, 'attachments', {
     grievance_id: grievanceId,
     uploader_id: user.id,
     filename,

@@ -7,6 +7,12 @@ import { logger } from './utils/logger.js';
 import { startWorkers, stopWorkers } from './worker/escalationWorker.js';
 
 async function main(): Promise<void> {
+  if (config.isProd) {
+    const insecure = new Set(['dev-access-secret-change-me', 'dev-refresh-secret-change-me', 'change-me-access-secret', 'change-me-refresh-secret', '']);
+    if (insecure.has(config.jwt.accessSecret) || insecure.has(config.jwt.refreshSecret)) {
+      throw new Error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be set to strong secrets in production');
+    }
+  }
   const db = createKnex();
 
   // Schema is reproducible from a clean DB — run migrations on boot.

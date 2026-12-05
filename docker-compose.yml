@@ -36,7 +36,7 @@ services:
       DB_NAME: ${DB_NAME:-grievance}
       DB_USER: ${DB_USER:-grievance}
       DB_PASSWORD: ${DB_PASSWORD:-grievance}
-      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-true}
+      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-false}
     depends_on:
       db:
         condition: service_healthy
@@ -58,9 +58,11 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-me}
-      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-true}
-      ESCALATION_WORKER_ENABLED: ${ESCALATION_WORKER_ENABLED:-true}
+      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-false}
+      ESCALATION_WORKER_ENABLED: ${ESCALATION_WORKER_ENABLED:-false}
       STORAGE_DIR: /app/storage
+    volumes:
+      - uploads:/app/storage
     ports:
       - '4000:4000'
     depends_on:
@@ -86,9 +88,11 @@ services:
       DB_USER: ${DB_USER:-grievance}
       DB_PASSWORD: ${DB_PASSWORD:-grievance}
       REDIS_URL: redis://redis:6379
-      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-true}
+      TEST_CLOCK_ENABLED: ${TEST_CLOCK_ENABLED:-false}
       ESCALATION_WORKER_ENABLED: 'true'
       STORAGE_DIR: /app/storage
+    volumes:
+      - uploads:/app/storage
     depends_on:
       db:
         condition: service_healthy
@@ -109,3 +113,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

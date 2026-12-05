@@ -79,22 +79,32 @@ function ClockTab() {
 function UsersTab() {
   const [users, setUsers] = useState<{ id: number; username: string; display_name: string; role: string; company_id: number | null; active: boolean }[]>([]);
   const [form, setForm] = useState({ username: '', displayName: '', email: '', role: 'contractor', password: '', companyId: '' });
+  const [err, setErr] = useState('');
   const load = () => api<{ users: typeof users }>('/api/admin/users').then((r) => setUsers(r.users));
   useEffect(() => { load(); }, []);
   const create = async () => {
-    await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ ...form, companyId: form.companyId ? Number(form.companyId) : null }) });
-    setForm({ username: '', displayName: '', email: '', role: 'contractor', password: '', companyId: '' });
-    load();
+    try {
+      setErr('');
+      await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ ...form, companyId: form.companyId ? Number(form.companyId) : null }) });
+      setForm({ username: '', displayName: '', email: '', role: 'contractor', password: '', companyId: '' });
+      load();
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Could not add user'); }
+  };
+  const remove = async (user: typeof users[number]) => {
+    if (!window.confirm(`Delete ${user.display_name}? This cannot be undone.`)) return;
+    try { setErr(''); await api(`/api/admin/users/${user.id}`, { method: 'DELETE' }); load(); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Could not delete user'); }
   };
   return (
     <div className="card">
       <h2>Users</h2>
       <table>
-        <thead><tr><th>ID</th><th>Username</th><th>Name</th><th>Role</th><th>Company</th><th>Active</th></tr></thead>
+        <thead><tr><th>ID</th><th>Username</th><th>Name</th><th>Role</th><th>Company</th><th>Active</th><th>Actions</th></tr></thead>
         <tbody>{users.map((u) => (
-          <tr key={u.id}><td>{u.id}</td><td>{u.username}</td><td>{u.display_name}</td><td>{u.role}</td><td>{u.company_id ?? '—'}</td><td>{String(u.active)}</td></tr>
+          <tr key={u.id}><td>{u.id}</td><td>{u.username}</td><td>{u.display_name}</td><td>{u.role}</td><td>{u.company_id ?? '—'}</td><td>{String(u.active)}</td><td><button className="danger" onClick={() => remove(u)}>Delete</button></td></tr>
         ))}</tbody>
       </table>
+      {err && <div className="msg err">{err}</div>}
       <h3>Add user</h3>
       <div className="grid grid-2">
         <div><label>Username</label><input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></div>

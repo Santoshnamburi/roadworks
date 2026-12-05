@@ -31,7 +31,13 @@ const GRIEVANCE_STATUSES = [
 const ROLES = ['contractor', 'level1', 'level2', 'level3', 'admin'];
 
 export async function up(knex: Knex): Promise<void> {
-  // ------------------------------------------------------------------ users
+  // ------------------------------------------------------------------ companies & users
+  await knex.schema.createTable('companies', (t) => {
+    t.increments('id').primary();
+    t.string('name').notNullable().unique();
+    t.text('created_at').notNullable();
+  });
+
   await knex.schema.createTable('users', (t) => {
     t.increments('id').primary();
     t.string('username').notNullable().unique();
@@ -41,12 +47,6 @@ export async function up(knex: Knex): Promise<void> {
     t.string('role').notNullable().checkIn(ROLES);
     t.integer('company_id').nullable().references('companies.id');
     t.boolean('active').notNullable().defaultTo(true);
-    t.text('created_at').notNullable();
-  });
-
-  await knex.schema.createTable('companies', (t) => {
-    t.increments('id').primary();
-    t.string('name').notNullable().unique();
     t.text('created_at').notNullable();
   });
 
@@ -253,7 +253,7 @@ export async function up(knex: Knex): Promise<void> {
   });
 
   // ---- Audit log immutability: database-level triggers on UPDATE/DELETE.
-  if (knex.client.dialect === 'postgres') {
+  if (knex.client.dialect === 'postgresql' || knex.client.dialect === 'postgres') {
     await knex.raw(`
       CREATE OR REPLACE FUNCTION audit_log_immutable() RETURNS trigger AS $$
       BEGIN
@@ -280,7 +280,7 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
-  if (knex.client.dialect === 'postgres') {
+  if (knex.client.dialect === 'postgresql' || knex.client.dialect === 'postgres') {
     await knex.raw('DROP TRIGGER IF EXISTS trg_audit_no_update ON audit_log');
     await knex.raw('DROP TRIGGER IF EXISTS trg_audit_no_delete ON audit_log');
     await knex.raw('DROP FUNCTION IF EXISTS audit_log_immutable()');

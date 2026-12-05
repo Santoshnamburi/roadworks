@@ -11,7 +11,7 @@ export interface Me {
 interface AuthState {
   me: Me | null;
   loading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<Me>;
   logout: () => void;
   refresh: () => Promise<void>;
 }
@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setTokens(data.accessToken, data.refreshToken);
     const me = await api<Me>('/api/auth/me');
     setMe(me);
+    return me;
   }, []);
 
   const logout = useCallback(() => {

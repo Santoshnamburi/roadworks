@@ -7,6 +7,7 @@ import { ensureTestClockRow } from '../services/clock.js';
 import { invalidateCache } from '../services/calendarData.js';
 import { toISTDate } from '../domain/calendar.js';
 import { initialDeadline, DEFAULT_SLA_POLICY } from '../domain/sla.js';
+import { insertReturningId } from './helpers.js';
 
 /**
  * Seed realistic sample data: companies, demo users for every role, packages,
@@ -115,7 +116,7 @@ async function seed(db: Knex): Promise<void> {
   const mkGrievance = async (g: Record<string, unknown>) => {
     const raisedAt = new Date(g.raisedAt as string);
     const deadline = initialDeadline(raisedAt, 1, 'acknowledge', DEFAULT_SLA_POLICY, holidaysSet, false);
-    const [id] = await db('grievances').insert({
+    const id = await insertReturningId(db, 'grievances', {
       reference: 'PENDING',
       company_id: g.company_id,
       package_id: g.package_id,

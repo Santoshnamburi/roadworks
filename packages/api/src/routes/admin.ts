@@ -11,7 +11,8 @@ import { getSettings, setAllVariants, VARIANTS, type VariantKey } from '../servi
 import { invalidateCache } from '../services/calendarData.js';
 import { writeAudit, listAudit } from '../services/audit.js';
 import { config } from '../config.js';
-import { badRequest } from '../utils/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
+import { insertReturningId } from '../db/helpers.js';
 
 export function adminRoutes(db: Knex): Router {
   const router = Router();
@@ -28,6 +29,43 @@ export function adminRoutes(db: Knex): Router {
       if (Number.isNaN(now.getTime())) throw badRequest('Invalid datetime');
       await setTestClock(db, now);
       res.json({ ok: true, now: now.toISOString() });
+    }),
+  );
+
+  router.delete(
+    '/users/:id',
+    asyncHandler(async (req, res) => {
+      const userId = Number(req.params.id);
+      if (!Number.isInteger(userId) || userId < 1) throw badRequest('Invalid user id');
+      if (userId === req.user!.id) throw forbidden('You cannot delete your own account');
+
+      const user = await db('users').where({ id: userId }).first();
+      if (!user) throw notFound('User not found');
+      if (user.role === 'admin' && user.active) {
+        const activeAdmins = await db('users').where({ role: 'admin', active: true }).count<{ count: number | string }>({ count: '*' }).first();
+        if (Number(activeAdmins?.count ?? 0) <= 1) throw conflict('The last active administrator cannot be deleted');
+      }
+
+      // Historical records must keep their actor and routing references intact.
+      const referenceChecks = await Promise.all([
+        db('routing_rules').where('level1_user_id', userId).orWhere('level2_user_id', userId).orWhere('level3_user_id', userId).first(),
+        db('leave_records').where('user_id', userId).orWhere('alternate_user_id', userId).first(),
+        db('grievances').where('officer_level1_id', userId).orWhere('officer_level2_id', userId).orWhere('officer_level3_id', userId).orWhere('officer_id', userId).first(),
+        db('grievance_messages').where('author_id', userId).first(),
+        db('notes').where('author_id', userId).first(),
+        db('attachments').where('uploader_id', userId).first(),
+        db('notifications').where('recipient_id', userId).first(),
+        db('audit_log').where('actor_id', userId).first(),
+      ]);
+      if (referenceChecks.some(Boolean)) {
+        throw conflict('This user has history or assignments and cannot be deleted. Deactivate the account instead.');
+      }
+
+      await db.transaction(async (trx) => {
+        await trx('refresh_tokens').where({ user_id: userId }).delete();
+        await trx('users').where({ id: userId }).delete();
+      });
+      res.json({ ok: true });
     }),
   );
 
@@ -108,7 +146,7 @@ export function adminRoutes(db: Knex): Router {
     asyncHandler(async (req, res) => {
       const b = req.body as z.infer<typeof userSchema>;
       const hash = await bcrypt.hash(b.password, 10);
-      const [id] = await db('users').insert({
+      const id = await insertReturningId(db, 'users', {
         username: b.username,
         display_name: b.displayName,
         email: b.email,
@@ -153,7 +191,7 @@ export function adminRoutes(db: Knex): Router {
     '/packages',
     validate(pkgSchema),
     asyncHandler(async (req, res) => {
-      const [id] = await db('packages').insert({
+      const id = await insertReturningId(db, 'packages', {
         code: req.body.code,
         name: req.body.name,
         description: req.body.description ?? null,
@@ -180,7 +218,7 @@ export function adminRoutes(db: Knex): Router {
     validate(routingSchema),
     asyncHandler(async (req, res) => {
       const b = req.body as z.infer<typeof routingSchema>;
-      const [id] = await db('routing_rules').insert({
+      const id = await insertReturningId(db, 'routing_rules', {
         category: b.category,
         package_id: b.packageId,
         level1_user_id: b.level1UserId ?? null,
@@ -252,7 +290,7 @@ export function adminRoutes(db: Knex): Router {
     validate(leaveSchema),
     asyncHandler(async (req, res) => {
       const b = req.body as z.infer<typeof leaveSchema>;
-      const [id] = await db('leave_records').insert({
+      const id = await insertReturningId(db, 'leave_records', {
         user_id: b.userId,
         from_date: b.fromDate,
         to_date: b.toDate,

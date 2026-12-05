@@ -153,14 +153,14 @@ export default function GrievanceDetail() {
             {data.attachments.length === 0 && <tr><td colSpan={3} className="muted">No attachments.</td></tr>}
           </tbody>
         </table>
-        {isOfficer && (
+        {(isOfficer || isContractor) && (
           <div style={{ marginTop: 12 }}>
-            <label>Upload attachment</label>
+            <label>{isContractor ? 'Upload supporting evidence (visible to officers)' : 'Upload internal attachment'}</label>
             <input type="file" onChange={async (e) => {
               const f = e.target.files?.[0]; if (!f) return;
               const fd = new FormData();
               fd.append('file', f);
-              fd.append('visibility', 'internal');
+              fd.append('visibility', isContractor ? 'public' : 'internal');
               setBusy(true);
               try { await api(`/api/grievances/${g.id}/attachments`, { method: 'POST', body: fd }); await load(); }
               catch (e) { setErr(e instanceof Error ? e.message : 'Upload failed'); }

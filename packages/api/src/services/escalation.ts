@@ -10,6 +10,7 @@ import { escalationDeadline, DEFAULT_SLA_POLICY } from '../domain/sla.js';
 import { toISTDate } from '../domain/calendar.js';
 import { getVariant } from './settings.js';
 import { conflict } from '../utils/errors.js';
+import { claimIdempotencyKey } from '../db/helpers.js';
 
 /**
  * Escalation worker core.
@@ -83,11 +84,8 @@ export async function escalateOne(db: Knex, grievanceId: number): Promise<boolea
     if (new Date(g.sla_deadline_at as string).getTime() > now.getTime()) return false;
 
     // Atomic claim: the unique idempotency key decides who wins.
-    const [claim] = await trx('idempotency_keys')
-      .insert({ grievance_id: grievanceId, action, created_at: now.toISOString() })
-      .onConflict(['grievance_id', 'action'])
-      .ignore();
-    if (!claim) return false; // already escalated for this action
+    const claimed = await claimIdempotencyKey(trx, grievanceId, action, now);
+    if (!claimed) return false; // already escalated for this action
 
     const holidays = await getHolidays(trx);
     const variantB = await getVariant(trx, 'variantB_workingHours');
@@ -241,11 +239,8 @@ export async function autoCloseResolved(db: Knex): Promise<number> {
       const did = await db.transaction(async (trx) => {
         const gg = await trx('grievances').where({ id: row.id }).first();
         if (!gg || gg.status !== 'Resolved') return false;
-        const [claim] = await trx('idempotency_keys')
-          .insert({ grievance_id: row.id, action: 'auto_close', created_at: now.toISOString() })
-          .onConflict(['grievance_id', 'action'])
-          .ignore();
-        if (!claim) return false;
+        const claimed = await claimIdempotencyKey(trx, row.id, 'auto_close', now);
+        if (!claimed) return false;
         await trx('grievances').where({ id: row.id }).update({
           status: 'Closed',
           closed_at: now.toISOString(),

@@ -14,6 +14,7 @@ import { metrics } from './utils/metrics.js';
 
 export function createApp(db: Knex): Express {
   const app = express();
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
   app.use(requestIdMiddleware);

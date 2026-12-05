@@ -24,6 +24,7 @@ import { getNow } from '../services/clock.js';
 import { config } from '../config.js';
 import { badRequest, forbidden } from '../utils/errors.js';
 import { CATEGORIES } from '../domain/types.js';
+import { insertReturningId } from '../db/helpers.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -192,7 +193,7 @@ export function grievanceRoutes(db: Knex): Router {
       }
       const now = await getNow(db);
       await db.transaction(async (trx) => {
-        const [noteId] = await trx('notes').insert({
+        const noteId = await insertReturningId(trx, 'notes', {
           grievance_id: grievanceId,
           author_id: req.user!.id,
           body: req.body.body,

@@ -12,6 +12,7 @@ import { isValidTransition, type GrievanceCategory, type GrievanceStatus } from 
 import { findPotentialDuplicate, linkGrievance } from './duplicates.js';
 import { getVariant } from './settings.js';
 import { logger } from '../utils/logger.js';
+import { insertReturningId } from '../db/helpers.js';
 
 export interface CurrentUser {
   id: number;
@@ -115,7 +116,7 @@ export async function createGrievance(
   const officer = startLevel === 1 ? routing.level1 : startLevel === 2 ? routing.level2 : routing.level3;
 
   const id = await db.transaction(async (trx) => {
-    const [newId] = await trx('grievances').insert({
+    const newId = await insertReturningId(trx, 'grievances', {
       reference: 'PENDING',
       company_id: user.company_id,
       package_id: input.packageId,
